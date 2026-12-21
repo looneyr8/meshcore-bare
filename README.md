@@ -108,6 +108,23 @@ If `pio` isn't on your PATH, use the full path to the PlatformIO CLI installed b
 
 All 24 tests (4 NodePrefs + 7 DataStore + 13 MyMesh) currently pass. See `test/mocks/` and `test/native_glue/` for how the hardware-free harness is put together.
 
+## 6. Building the XC4392 Repeater
+
+The `xc4392_repeater` environment builds a MeshCore **repeater** for an ESP32-S3 + Jaycar XC4392 (SX1276) LoRa shield + NEO-7M GPS. It compiles upstream MeshCore's `simple_repeater` unchanged; the `repeater/` folder supplies the board setup and a Bluetooth configuration console.
+
+```
+pio run -e xc4392_repeater -t upload
+pio device monitor -e xc4392_repeater
+```
+
+**Radio defaults:** Australia, 915.8 MHz, 250 kHz bandwidth, SF10, CR5, 20 dBm.
+
+**Pins:** set with the `P_LORA_*` and `PIN_GPS_*` flags in the `xc4392_repeater` section of `platformio.ini`.
+
+**Configuring it from a phone:** the repeater advertises over Bluetooth as `MeshCore-Repeater` (PIN `123456`, set by `BLE_CONSOLE_NAME` / `BLE_CONSOLE_PIN`). Connect with any Bluetooth LE serial terminal app that supports the Nordic UART Service (e.g. "Serial Bluetooth Terminal" on Android, "Bluefruit Connect" on iOS) and type the same commands as the USB serial console, e.g. `get name`, `set name My Repeater`, `set freq 915.8`, `password <new>`, `advert`. The official MeshCore app can also administer it remotely over LoRa from a companion node, using the admin password (`ADMIN_PASSWORD`, default `password` — change it).
+
+If you turn on power saving (`powersaving on`), the node sleeps between packets and Bluetooth only answers while it is awake.
+
 <br>
 
 # License
