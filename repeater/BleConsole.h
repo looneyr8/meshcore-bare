@@ -26,8 +26,10 @@ class BleConsole : public BLESecurityCallbacks,
      * @brief Starts advertising the console.
      * @param name Bluetooth device name.
      * @param pin Six-digit static pairing PIN.
+     * @param forget_bonds true to drop every paired phone first (after a PIN
+     *        change, so old pairings can't skip the new PIN).
      */
-    void begin(const char *name, uint32_t pin);
+    void begin(const char *name, uint32_t pin, bool forget_bonds = false);
 
     /**
      * @brief Returns the next complete command line, if one arrived.

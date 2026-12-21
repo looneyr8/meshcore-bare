@@ -9,6 +9,7 @@
 
 #include <Arduino.h>
 #include <Mesh.h>
+#include <Preferences.h>
 #include <SPIFFS.h>
 
 #include "BleConsole.h"
@@ -28,6 +29,7 @@ MyMesh the_mesh(board, radio_driver, *new ArduinoMillis(), fast_rng, rtc_clock,
                 tables);
 
 static BleConsole ble_console;
+static Preferences ble_prefs; // NVS: "pin" and "forget" (clear pairings)
 static char command[160];
 
 /** For power saving: the first sleep (if enabled) happens this long after boot. */
@@ -40,6 +42,36 @@ static void halt() {
 }
 
 /**
+ * @brief Handles the Bluetooth console's own settings.
+ *
+ *   get ble.pin           shows the pairing PIN
+ *   set ble.pin NNNNNN    saves a new 6-digit PIN; applies after 'reboot',
+ *                         which also forgets every paired phone
+ *
+ * @param line Command text.
+ * @param reply Buffer for the reply.
+ * @return true when the command was one of these.
+ */
+static bool handleBleCommand(const char *line, char *reply) {
+    if (strcmp(line, "get ble.pin") == 0) {
+        sprintf(reply, "> %06lu", (unsigned long)ble_prefs.getUInt("pin", BLE_CONSOLE_PIN));
+        return true;
+    }
+    if (strncmp(line, "set ble.pin ", 12) == 0) {
+        const char *arg = line + 12;
+        if (strlen(arg) != 6 || strspn(arg, "0123456789") != 6) {
+            strcpy(reply, "Error: PIN must be exactly 6 digits");
+            return true;
+        }
+        ble_prefs.putUInt("pin", (uint32_t)atol(arg));
+        ble_prefs.putBool("forget", true);
+        strcpy(reply, "OK - reboot to apply. Phones must pair again.");
+        return true;
+    }
+    return false;
+}
+
+/**
  * @brief Runs one CLI command and returns the reply to the given sink.
  * @param line Command text (modified in place by the parser).
  * @param from_ble true to reply over Bluetooth, false for USB serial.
@@ -47,7 +79,11 @@ static void halt() {
 static void runCommand(char *line, bool from_ble) {
     char reply[160];
     reply[0] = 0;
-    the_mesh.handleCommand(0, line, reply); // no sender_timestamp locally
+    if (handleBleCommand(line, reply)) {
+        // handled locally
+    } else {
+        the_mesh.handleCommand(0, line, reply); // no sender_timestamp locally
+    }
     if (!reply[0])
         return;
     if (from_ble) {
@@ -96,7 +132,12 @@ void setup() {
     sensors.begin();
     the_mesh.begin(&SPIFFS);
 
-    ble_console.begin(BLE_CONSOLE_NAME, BLE_CONSOLE_PIN);
+    ble_prefs.begin("bleconsole", false);
+    uint32_t ble_pin = ble_prefs.getUInt("pin", BLE_CONSOLE_PIN);
+    bool forget = ble_prefs.getBool("forget", false);
+    if (forget)
+        ble_prefs.putBool("forget", false);
+    ble_console.begin(BLE_CONSOLE_NAME, ble_pin, forget);
     Serial.println("Bluetooth console advertising as " BLE_CONSOLE_NAME);
 
 #if ENABLE_ADVERT_ON_BOOT == 1

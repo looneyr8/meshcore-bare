@@ -11,11 +11,23 @@
 #define ADVERT_RESTART_DELAY_MS 500
 #define NOTIFY_CHUNK 20 // fits the default 23-byte ATT MTU
 
-void BleConsole::begin(const char *name, uint32_t pin) {
+void BleConsole::begin(const char *name, uint32_t pin, bool forget_bonds) {
     _pin = pin;
     _rx_queue = xQueueCreate(32, sizeof(Chunk));
 
     BLEDevice::init(name);
+    if (forget_bonds) {
+        int n = esp_ble_get_bond_device_num();
+        if (n > 0) {
+            esp_ble_bond_dev_t *list =
+                (esp_ble_bond_dev_t *)malloc(sizeof(esp_ble_bond_dev_t) * n);
+            if (list && esp_ble_get_bond_device_list(&n, list) == ESP_OK) {
+                for (int i = 0; i < n; i++)
+                    esp_ble_remove_bond_device(list[i].bd_addr);
+            }
+            free(list);
+        }
+    }
     BLEDevice::setSecurityCallbacks(this);
 
     BLESecurity sec;

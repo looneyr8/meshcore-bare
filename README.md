@@ -121,7 +121,7 @@ pio device monitor -e xc4392_repeater
 
 **Pins:** set with the `P_LORA_*` and `PIN_GPS_*` flags in the `xc4392_repeater` section of `platformio.ini`.
 
-**Configuring it from a phone:** the repeater advertises over Bluetooth as `MeshCore-Repeater` (PIN `196700`, set by `BLE_CONSOLE_NAME` / `BLE_CONSOLE_PIN`). Connect with any Bluetooth LE serial terminal app that supports the Nordic UART Service (e.g. "Serial Bluetooth Terminal" on Android, "Bluefruit Connect" on iOS) and type the same commands as the USB serial console, e.g. `get name`, `set name My Repeater`, `set freq 915.8`, `password <new>`, `advert`. The official MeshCore app can also administer it remotely over LoRa from a companion node, using the admin password (`ADMIN_PASSWORD`, default `password` — change it).
+**Configuring it from a phone:** the repeater advertises over Bluetooth as `MeshCore-Repeater` (default PIN `123456`). Connect with any Bluetooth LE serial terminal app that supports the Nordic UART Service (e.g. "Serial Bluetooth Terminal" on Android, "Bluefruit Connect" on iOS) and type the same commands as the USB serial console, e.g. `get name`, `set name My Repeater`, `set freq 915.8`, `password <new>`, `advert`. Change the Bluetooth PIN with `set ble.pin <6 digits>` then `reboot`; this also forgets every paired phone, so pair again with the new PIN. The official MeshCore app can also administer it remotely over LoRa from a companion node, using the admin password (`ADMIN_PASSWORD`, default `password` — change it).
 
 If you turn on power saving (`powersaving on`), the node sleeps between packets and Bluetooth only answers while it is awake.
 
