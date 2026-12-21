@@ -108,6 +108,82 @@ If `pio` isn't on your PATH, use the full path to the PlatformIO CLI installed b
 
 All 24 tests (4 NodePrefs + 7 DataStore + 13 MyMesh) currently pass. See `test/mocks/` and `test/native_glue/` for how the hardware-free harness is put together.
 
+## 6. Building the XC4392 Repeater
+
+The `xc4392_repeater` environment builds a MeshCore **repeater** for an ESP32-S3 + Jaycar XC4392 (SX1276) LoRa shield + NEO-7M GPS. It compiles upstream MeshCore's `simple_repeater` unchanged; the `repeater/` folder supplies the board setup and a Bluetooth configuration console.
+
+```
+pio run -e xc4392_repeater -t upload
+pio device monitor -e xc4392_repeater
+```
+
+**Radio defaults:** Australia, 915.8 MHz, 250 kHz bandwidth, SF10, CR5, 20 dBm.
+
+### Wiring (ESP32-S3-WROOM-1-N16R8)
+
+| XC4392 / NEO-7M pin | ESP32-S3 GPIO | Function |
+| :--- | :--- | :--- |
+| XC4392 D13 | `GPIO 12` | SPI clock (SCK) |
+| XC4392 D12 | `GPIO 13` | SPI MISO |
+| XC4392 D11 | `GPIO 11` | SPI MOSI |
+| XC4392 D10 | `GPIO 10` | Chip select (NSS) |
+| XC4392 D9 | `GPIO 21` | Radio reset |
+| XC4392 D2 | `GPIO 14` | DIO0 (TX/RX done interrupt) |
+| XC4392 D6 | `GPIO 15` | DIO1 |
+| XC4392 D7 | `GPIO 16` | DIO2 (wired, not used for LoRa) |
+| NEO-7M TX | `GPIO 18` | GPS data into the ESP32 |
+| NEO-7M RX | `GPIO 17` | ESP32 data out to the GPS |
+
+Keep the GPS off `GPIO 43`/`GPIO 44`: those are the UART the USB-to-serial chip uses for flashing and the serial console. To change pins, edit the `P_LORA_*` and `PIN_GPS_*` flags in the `xc4392_repeater` section of `platformio.ini`.
+
+### Default credentials
+
+The firmware ships with stock defaults so anyone can build and flash it unchanged:
+
+| Setting | Default | Used for |
+| :--- | :--- | :--- |
+| Bluetooth name | `MeshCore-Repeater` | Finding the node in a Bluetooth terminal app |
+| Bluetooth PIN | `123456` | Pairing a phone to the Bluetooth console |
+| Admin password | `password` | Logging in remotely from the MeshCore app over LoRa |
+
+**Change both the PIN and the password on every node after flashing.** Anyone in Bluetooth range can pair with the default PIN, and anyone on the mesh can log in with the default password.
+
+### First-time setup after flashing
+
+1. Power the node with the antenna attached.
+2. On your phone, install a Bluetooth LE serial terminal app that supports the Nordic UART Service (e.g. "Serial Bluetooth Terminal" on Android, "Bluefruit Connect" on iOS).
+3. Connect to `MeshCore-Repeater` and enter PIN `123456` when asked to pair. The console replies with a welcome line. (The same commands also work over USB serial at 115200 baud.)
+4. Set the admin password:
+   ```
+   password <new password>
+   ```
+5. Set a new Bluetooth PIN (exactly 6 digits), then reboot to apply it:
+   ```
+   set ble.pin <6 digits>
+   reboot
+   ```
+   The reboot also forgets every paired phone, so an old pairing can't skip the new PIN. Remove `MeshCore-Repeater` from your phone's Bluetooth settings and pair again with the new PIN.
+6. Name the node and send an advert so the mesh can see it:
+   ```
+   set name <your repeater name>
+   advert
+   ```
+
+Both settings are stored on the node and survive reboots and power loss. They are not reset by reflashing the same firmware. Run `get ble.pin` to check the current PIN.
+
+### Bluetooth console commands
+
+The console accepts the standard MeshCore repeater CLI, for example `ver`, `get name`, `set name ...`, `set freq 915.8`, `password ...`, `advert`, `neighbors`, `gps`, `reboot`. It adds two commands of its own, which only work from the Bluetooth or USB console (not remotely over LoRa):
+
+| Command | What it does |
+| :--- | :--- |
+| `get ble.pin` | Shows the current Bluetooth PIN |
+| `set ble.pin NNNNNN` | Saves a new 6-digit PIN. Applies after `reboot`, which also unpairs every phone |
+
+The official MeshCore app can also administer the repeater remotely over LoRa from a companion node, using the admin password.
+
+If you turn on power saving (`powersaving on`), the node sleeps between packets and Bluetooth only answers while it is awake.
+
 <br>
 
 # License
